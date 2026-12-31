@@ -3,6 +3,8 @@ const $$ = s => [...document.querySelectorAll(s)];
 let currentConversation = null;
 let profile = {name:'Student',email:'',level:'Student',language:'English'};
 let sending = false;
+let signedIn = false;
+let sessionVersion = 0;
 let attachedImageData = null;
 const welcomeChatTemplate = $('.welcome-chat')?.cloneNode(true);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,26 +13,46 @@ async function api(url,opts={}){let r;try{r=await fetch(url,{credentials:'same-o
 function initials(name){return (name||'S').trim().charAt(0).toUpperCase()||'S'}
 function applyProfile(){const n=profile.name||'Student';$('#welcomeName').textContent=n.split(' ')[0];$('#sideName').textContent=n;$('#sideAvatar').textContent=initials(n);$('#topAvatar').textContent=initials(n);$('#profileAvatar').textContent=initials(n);$('#profileDisplayName').textContent=n;$('#chatLanguage').textContent=profile.language;}
 function startNewChat(){currentConversation=null;const messages=$('#chatMessages');if(welcomeChatTemplate)messages.replaceChildren(welcomeChatTemplate.cloneNode(true));else messages.replaceChildren();}
+function clearClientWorkspace(){startNewChat();attachedImageData=null;sending=false;$('#sendBtn').disabled=false;$('#messageInput').value='';$('#messageInput').style.height='auto';$('#imageInput').value='';$('#imagePreviewImg').removeAttribute('src');$('#imagePreview').hidden=true;}
 async function loadProfile(){try{profile=await api('/api/profile');$('#profileName').value=profile.name;$('#profileEmail').value=profile.email;$('#profileLevel').value=profile.level;$('#profileLanguage').value=profile.language;$$('input[name="lang"]').forEach(x=>x.checked=x.value===profile.language);applyProfile()}catch(e){toast(e.message)}}
 function navigate(page){$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#crumbName').textContent=({dashboard:'Dashboard',chat:'AI Teacher',history:'History',profile:'Profile',language:'Language'})[page]||page;$('#sidebar').classList.remove('open');if(page==='history')loadHistory();if(page==='dashboard')loadDashboard();if(page==='chat')setTimeout(()=>$('#messageInput').focus(),100);window.scrollTo({top:0,behavior:'smooth'})}
-document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){if(p.dataset.page==='chat')startNewChat();navigate(p.dataset.page);return}const q=e.target.closest('[data-prompt]');if(q){navigate('chat');setTimeout(()=>{const input=$('#messageInput');input.value=q.dataset.prompt;input.focus();input.style.height='auto';input.style.height=input.scrollHeight+'px'},100)}});
+document.addEventListener('click',e=>{if(e.target.closest('#newChatBtn'))startNewChat();const p=e.target.closest('[data-page]');if(p){navigate(p.dataset.page);return}const q=e.target.closest('[data-prompt]');if(q){startNewChat();navigate('chat');setTimeout(()=>{const input=$('#messageInput');input.value=q.dataset.prompt;input.focus();input.style.height='auto';input.style.height=input.scrollHeight+'px'},100)}});
 $('#mobileMenu').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
 function timeLabel(date){try{return new Date(date).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch{return ''}}
 async function loadHistory(){try{const items=await api('/api/history');$('#historyCount').textContent=`${items.length} saved conversation${items.length===1?'':'s'}`;$('#historyList').innerHTML=items.length?items.map(x=>`<div class="history-item" data-open="${esc(x.id)}"><div class="history-icon">✳</div><div class="history-info"><b>${esc(x.title)}</b><small>Updated ${esc(timeLabel(x.updated_at))}</small></div><span class="history-date">${esc(timeLabel(x.created_at))}</span><button class="delete-btn" data-delete="${esc(x.id)}" title="Delete conversation">×</button></div>`).join(''):'<div class="empty-small">No conversations yet. Start by asking HeyPoro something!</div>';$('#historyList').querySelectorAll('[data-open]').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('[data-delete]'))return;openConversation(el.dataset.open)}));$('#historyList').querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',async e=>{e.stopPropagation();if(confirm('Delete this conversation?')){try{const deletedId=b.dataset.delete;await api('/api/history/'+deletedId,{method:'DELETE'});if(currentConversation===deletedId)startNewChat();await loadHistory();await loadDashboard();toast('Conversation deleted')}catch(err){toast(err.message)}}}));}catch(e){toast(e.message)}}
 async function loadDashboard(){try{const items=await api('/api/history');const total=items.length;let count=0;for(const x of items){try{const d=await api('/api/history/'+x.id);count+=d.messages.filter(m=>m.role==='user').length}catch{}}$('#questionCount').textContent=count;$('#sessionCount').textContent=total;$('#activityCount').textContent=total;$('#recentList').innerHTML=items.length?items.slice(0,4).map(x=>`<div class="recent-item" data-recent="${esc(x.id)}"><div class="recent-symbol">✳</div><div class="recent-info"><b>${esc(x.title)}</b><small>${esc(timeLabel(x.updated_at))}</small></div><span class="recent-arrow">↗</span></div>`).join(''):'<div class="empty-small">Your recent conversations will appear here.</div>';$$('[data-recent]').forEach(el=>el.addEventListener('click',()=>openConversation(el.dataset.recent)))}catch(e){console.error(e)}}
 function addMessage(role,content,imageData=null){const welcome=$('.welcome-chat');if(welcome)welcome.remove();const row=document.createElement('div');row.className=`message-row ${role}`;row.innerHTML=`<div class="message-avatar">${role==='user'?'S':'✳'}</div><div class="message-bubble"></div>`;const bubble=row.querySelector('.message-bubble');bubble.textContent=content;if(imageData){const image=document.createElement('img');image.className='message-image';image.src=imageData;image.alt='Attached question photo';bubble.appendChild(image)}$('#chatMessages').appendChild(row);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;return row}
 async function openConversation(id){try{const d=await api('/api/history/'+id);currentConversation=id;$('#chatMessages').innerHTML='';d.messages.forEach(m=>addMessage(m.role,m.content));navigate('chat')}catch(e){toast(e.message)}}
-async function sendMessage(text,imageData=null){if(sending||(!text.trim()&&!imageData))return;sending=true;$('#sendBtn').disabled=true;addMessage('user',text||'Please answer the question in this photo.',imageData);const typing=document.createElement('div');typing.className='typing';typing.textContent='HeyPoro is thinking…';$('#chatMessages').appendChild(typing);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;try{const d=await api('/api/chat',{method:'POST',body:JSON.stringify({message:text,image_data:imageData,conversation_id:currentConversation,language:profile.language||'English'})});currentConversation=d.conversation_id;typing.remove();addMessage('assistant',d.answer);if(imageData){attachedImageData=null;$('#imagePreview').hidden=true;$('#imagePreviewImg').removeAttribute('src')}loadDashboard()}catch(e){typing.remove();addMessage('assistant','Sorry — '+e.message);if(e.message.includes('API key'))toast('Add your Gemini API key in the .env file')}finally{sending=false;$('#sendBtn').disabled=false;$('#messageInput').focus()}}
+async function sendMessage(text,imageData=null){
+  if(sending||!signedIn||(!text.trim()&&!imageData))return;
+  const version=sessionVersion;
+  sending=true;$('#sendBtn').disabled=true;
+  addMessage('user',text||'Please answer the question in this photo.',imageData);
+  const typing=document.createElement('div');typing.className='typing';typing.textContent='HeyPoro is thinking…';$('#chatMessages').appendChild(typing);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;
+  try{
+    const d=await api('/api/chat',{method:'POST',body:JSON.stringify({message:text,image_data:imageData,conversation_id:currentConversation,language:profile.language||'English',level:profile.level||'Student'})});
+    if(!signedIn||version!==sessionVersion)return;
+    currentConversation=d.conversation_id;typing.remove();addMessage('assistant',d.answer);
+    if(imageData){attachedImageData=null;$('#imagePreview').hidden=true;$('#imagePreviewImg').removeAttribute('src')}
+    loadDashboard();
+  }catch(e){
+    if(!signedIn||version!==sessionVersion)return;
+    typing.remove();addMessage('assistant','Sorry — '+e.message);if(e.message.includes('API key'))toast('Add your Gemini API key in the .env file');
+  }finally{
+    if(version===sessionVersion){sending=false;$('#sendBtn').disabled=false;if(signedIn)$('#messageInput').focus()}
+  }
+}
 $('#chatForm').addEventListener('submit',e=>{e.preventDefault();const input=$('#messageInput');const text=input.value.trim();if(!text&&!attachedImageData)return;const imageData=attachedImageData;input.value='';input.style.height='auto';sendMessage(text,imageData)});
 $('#messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}});
 $('#messageInput').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,120)+'px'});
-$('#profileForm').addEventListener('submit',async e=>{e.preventDefault();const data={name:$('#profileName').value.trim()||'Student',email:$('#profileEmail').value.trim(),level:$('#profileLevel').value,language:$('#profileLanguage').value};try{profile=await api('/api/profile',{method:'PUT',body:JSON.stringify(data)});applyProfile();$('#profileStatus').textContent='Saved successfully';toast('Profile updated')}catch(err){$('#profileStatus').textContent=err.message}});
+$('#profileForm').addEventListener('submit',async e=>{e.preventDefault();const data={name:$('#profileName').value.trim()||'Student',email:$('#profileEmail').value.trim(),level:$('#profileLevel').value,language:$('#profileLanguage').value};try{profile=await api('/api/profile',{method:'PUT',body:JSON.stringify(data)});$('#profileEmail').value=profile.email;applyProfile();$('#profileStatus').textContent='Saved successfully';toast('Profile updated')}catch(err){$('#profileStatus').textContent=err.message}});
 $('#saveLanguage').addEventListener('click',async()=>{const lang=$('input[name="lang"]:checked')?.value||'English';try{profile=await api('/api/profile',{method:'PUT',body:JSON.stringify({...profile,language:lang})});$('#languageStatus').textContent='Language preference saved';applyProfile();toast('Language updated')}catch(e){$('#languageStatus').textContent=e.message}});
 const authScreen = $('#authScreen');
 const appShell = $('#appShell');
 const authError = $('#authError');
 
 function showAuth(mode='signin', message=''){
+  signedIn=false;
   authScreen.hidden=false;
   appShell.hidden=true;
   $('#signInForm').hidden=mode!=='signin';
@@ -41,6 +63,8 @@ function showAuth(mode='signin', message=''){
 }
 
 function enterApp(){
+  signedIn=true;
+  sessionVersion++;
   authError.textContent='';
   authScreen.hidden=true;
   appShell.hidden=false;
@@ -94,6 +118,9 @@ $('#resetForm').addEventListener('submit',async e=>{
 });
 
 $('#logoutBtn').addEventListener('click',async()=>{
+  signedIn=false;
+  sessionVersion++;
+  clearClientWorkspace();
   try{await api('/api/auth/logout',{method:'POST'})}catch{}
   showAuth('signin');
 });

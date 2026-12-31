@@ -60,7 +60,7 @@ class ChatRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str = Field(default='Student', max_length=80)
-    email: str = Field(default='', max_length=160)
+    email: str = Field(min_length=3, max_length=254)
     level: str = Field(default='Student', max_length=80)
     language: str = Field(default='English', max_length=30)
 
@@ -175,6 +175,10 @@ def auth_me(request: Request):
 
 @app.post('/api/auth/reset-password')
 def reset_password(data: PasswordResetRequest, request: Request):
+    if os.getenv('ALLOW_LOCAL_PASSWORD_RESET', 'false').lower() != 'true':
+        raise HTTPException(403, 'Password reset is disabled. Set ALLOW_LOCAL_PASSWORD_RESET=true only for local development.')
+    if any(request.headers.get(name) for name in ('forwarded', 'x-forwarded-for', 'x-real-ip', 'x-forwarded-host')):
+        raise HTTPException(403, 'Password reset is unavailable through a proxy or tunnel.')
     client_host = request.client.host if request.client else ''
     if client_host not in {'127.0.0.1', '::1', 'localhost', 'testclient'}:
         raise HTTPException(403, 'Password reset is only available from this computer.')
@@ -204,9 +208,17 @@ def get_profile(user=Depends(require_user)):
 
 @app.put('/api/profile')
 def update_profile(data: ProfileUpdate, user=Depends(require_user)):
+    email = data.email.strip().lower()
+    local, separator, domain = email.rpartition('@')
+    if (not separator or not local or '.' not in domain or domain.startswith('.') or domain.endswith('.')
+            or any(char.isspace() for char in email)):
+        raise HTTPException(400, 'Enter a valid email address.')
     with db() as c:
-        c.execute('UPDATE users SET name=?, email=?, level=?, language=? WHERE id=?',
-                  (data.name, data.email.strip().lower(), data.level, data.language, user['id']))
+        try:
+            c.execute('UPDATE users SET name=?, email=?, level=?, language=? WHERE id=?',
+                      (data.name.strip() or 'Student', email, data.level, data.language, user['id']))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, 'That email address is already used by another account.')
     return public_user(user['id'])
 
 @app.get('/api/history')
@@ -279,9 +291,10 @@ def chat(data: ChatRequest, user=Depends(require_user)):
                 raise HTTPException(404, 'Conversation not found')
         previous = c.execute('SELECT role,content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 12', (cid,)).fetchall()
         previous = list(reversed(previous))
-    language = data.language or 'English'
+    language = data.language or user['language'] or 'English'
+    student_level = user['level'] or 'Student'
     history_text = '\n'.join([f"{m['role'].upper()}: {m['content']}" for m in previous])
-    prompt = f'''You are HeyPoro, a patient, accurate, encouraging personal study tutor. Help with academic learning across school, college, university, engineering, mathematics, science, and programming. Explain concepts clearly, step by step, with examples when useful. If a question is ambiguous, state your assumption or ask one concise clarification. For calculations, show formulas, substitutions, units, and the final answer. Do not fabricate sources or claim certainty when unsure. Reply in {language} unless the user explicitly requests another language.\n\nPrevious conversation:\n{history_text}\n\nSTUDENT: {prompt_question}\nWrite in clear, natural plain text. Do not use Markdown or LaTeX symbols such as **, ###, backticks, $, or \text. Write formulas with ordinary characters, for example: V = I × R.\nTutor response:'''
+    prompt = f'''You are HeyPoro, a patient, accurate, encouraging personal study tutor. Help with academic learning across school, college, university, engineering, mathematics, science, and programming. Explain concepts clearly, step by step, with examples when useful. If a question is ambiguous, state your assumption or ask one concise clarification. For calculations, show formulas, substitutions, units, and the final answer. Do not fabricate sources or claim certainty when unsure. Reply in {language} unless the user explicitly requests another language. Adapt explanations, examples, and vocabulary to the student's education level: {student_level}. Keep explanations useful and respectful; do not assume knowledge beyond that level.\n\nPrevious conversation:\n{history_text}\n\nSTUDENT: {prompt_question}\nWrite in clear, natural plain text. Do not use Markdown or LaTeX symbols such as **, ###, backticks, $, or \text. Write formulas with ordinary characters, for example: V = I × R.\nTutor response:'''
     try:
         client = genai.Client(api_key=key)
         contents = [prompt]

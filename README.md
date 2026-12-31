@@ -20,9 +20,9 @@ A full-stack study assistant with a responsive frontend, FastAPI backend, SQLite
 4. Copy `.env.example` to `.env`, open `.env`, and paste your API key after `GEMINI_API_KEY=`.
 5. Start the server:
    ```powershell
-   uvicorn main:app --reload
+   uvicorn main:app --reload --port 8001
    ```
-6. Open http://127.0.0.1:8000 in your browser.
+6. Open http://127.0.0.1:8001 in your browser.
 
 ## Run on macOS/Linux
 ```bash
@@ -31,7 +31,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 # Add your key to .env
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8001
 ```
 
 ## Included
@@ -41,10 +41,10 @@ uvicorn main:app --reload
 - Saved conversation history, reopen and delete.
 - English/Bangla response-language selection.
 - Sign up, sign in, and sign out with separate account profiles and conversation histories.
-- Local password reset from the sign-in screen (works only from the same computer).
+- Local password reset can be enabled with `ALLOW_LOCAL_PASSWORD_RESET=true` in `.env`. Keep it disabled for any deployed or proxied app.
 - Photo questions from JPG, PNG, WebP, and GIF images up to 8 MB.
 - Voice input in browsers that support the Web Speech recognition API.
 - Responsive layout for desktop, tablet and mobile.
 
 ## Important limitations before public launch
-This is a runnable MVP, not a production-ready service. Password reset is local-only and does not verify email ownership. Before public launch add login rate limiting, email verification and verified email-based recovery, request quotas, backups, privacy/terms pages, and abuse monitoring. Set `COOKIE_SECURE=true` when serving over HTTPS. Keep `.env` secret and never put the Gemini key in frontend JavaScript. Voice recognition support depends on the browser; some browsers send speech audio to an online recognition service.
+This is a runnable MVP, not a production-ready service. Email recovery is disabled by default; the local reset option does not verify email ownership and must stay disabled behind proxies or in public deployments. Before public launch add login rate limiting, email verification and verified email-based recovery, request quotas, backups, privacy/terms pages, and abuse monitoring. Set `COOKIE_SECURE=true` when serving over HTTPS. Keep `.env` secret and never put the Gemini key in frontend JavaScript. Voice recognition support depends on the browser; some browsers send speech audio to an online recognition service.

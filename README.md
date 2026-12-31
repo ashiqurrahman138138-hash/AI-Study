@@ -7,22 +7,22 @@ A full-stack study assistant with a responsive frontend, FastAPI backend, SQLite
 - A Gemini API key from https://aistudio.google.com/app/apikey
 
 ## Run on Windows
-1. Extract the ZIP and open a terminal in the `heyporo` folder.
-2. Create and activate a virtual environment:
+
+1. Create and activate a virtual environment:
    ```powershell
    py -m venv .venv
    .venv\Scripts\activate
    ```
-3. Install dependencies:
+2. Install dependencies:
    ```powershell
    pip install -r requirements.txt
    ```
-4. Copy `.env.example` to `.env`, open `.env`, and paste your API key after `GEMINI_API_KEY=`.
-5. Start the server:
+3. Copy `.env.example` to `.env`, open `.env`, and paste your API key after `GEMINI_API_KEY=`.
+4. Start the server:
    ```powershell
       .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001 --http h11
    ```
-6. Open http://127.0.0.1:8001 in your browser.
+5. Open http://127.0.0.1:8001 in your browser.
 
 ## Run on macOS/Linux
 ```bash

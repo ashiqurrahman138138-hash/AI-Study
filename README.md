@@ -20,7 +20,7 @@ A full-stack study assistant with a responsive frontend, FastAPI backend, SQLite
 4. Copy `.env.example` to `.env`, open `.env`, and paste your API key after `GEMINI_API_KEY=`.
 5. Start the server:
    ```powershell
-   uvicorn main:app --reload --port 8001
+  .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001 --http h11
    ```
 6. Open http://127.0.0.1:8001 in your browser.
 

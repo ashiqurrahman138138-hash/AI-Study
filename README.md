@@ -1,6 +1,6 @@
 # HeyPoro — AI Study Assistant
 
-A starter full-stack study assistant with a responsive frontend, FastAPI backend, SQLite conversation history/profile, and Google Gemini API integration.
+A full-stack study assistant with a responsive frontend, FastAPI backend, SQLite accounts and conversation history, and Google Gemini API integration.
 
 ## Requirements
 - Python 3.10+
@@ -40,7 +40,11 @@ uvicorn main:app --reload
 - Dashboard stats and recent activity.
 - Saved conversation history, reopen and delete.
 - English/Bangla response-language selection.
+- Sign up, sign in, and sign out with separate account profiles and conversation histories.
+- Local password reset from the sign-in screen (works only from the same computer).
+- Photo questions from JPG, PNG, WebP, and GIF images up to 8 MB.
+- Voice input in browsers that support the Web Speech recognition API.
 - Responsive layout for desktop, tablet and mobile.
 
 ## Important limitations before public launch
-This is a runnable MVP, not a production-ready multi-user service. It has no login/authentication, so do not deploy it publicly with private student data. Before public launch add user accounts, per-user database ownership, CSRF/rate limiting, request quotas, secure hosting, backups, privacy/terms pages, and abuse monitoring. Keep `.env` secret and never put the Gemini key in frontend JavaScript.
+This is a runnable MVP, not a production-ready service. Password reset is local-only and does not verify email ownership. Before public launch add login rate limiting, email verification and verified email-based recovery, request quotas, backups, privacy/terms pages, and abuse monitoring. Set `COOKIE_SECURE=true` when serving over HTTPS. Keep `.env` secret and never put the Gemini key in frontend JavaScript. Voice recognition support depends on the browser; some browsers send speech audio to an online recognition service.
